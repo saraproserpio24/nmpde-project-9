@@ -138,7 +138,7 @@ namespace Step46
           case 3:
             return std::sin(numbers::PI * p[0]) * std::sin(numbers::PI * p[1]);
           default:
-            DEAL_II_NOT_IMPLEMENTED();
+            Assert(false, ExcNotImplemented());
         }
 
     return 0;
@@ -218,7 +218,7 @@ namespace Step46
         else if (cell_is_in_solid_domain(cell))
           cell->set_active_fe_index(1);
         else
-          DEAL_II_NOT_IMPLEMENTED();
+          Assert(false, ExcNotImplemented());
       }
   }
 
@@ -283,7 +283,7 @@ namespace Step46
                          ++i)
                       if (stokes_fe.face_system_to_component_index(i).first <
                           dim)
-                        constraints.constrain_dof_to_zero(
+                        constraints.add_line(
                           local_face_dof_indices[i]);
                   }
               }
