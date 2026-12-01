@@ -239,20 +239,20 @@ namespace Step46
       DoFTools::make_hanging_node_constraints(dof_handler, constraints);
 
       const FEValuesExtractors::Vector velocities(0);
-      VectorTools::interpolate_boundary_values(dof_handler,
-                                               1,
-                                               StokesBoundaryValues<dim>(),
-                                               constraints,
-                                               fe_collection.component_mask(
-                                                 velocities));
+      // Sul bordo con id 1 (lato superiore) impone la velocità
+      VectorTools::interpolate_boundary_values( dof_handler,
+                                                1,
+                                                StokesBoundaryValues<dim>(),
+                                                constraints,
+                                                fe_collection.component_mask(velocities));
 
       const FEValuesExtractors::Vector displacements(dim + 1);
-      VectorTools::interpolate_boundary_values(
-        dof_handler,
-        0,
-        Functions::ZeroFunction<dim>(dim + 1 + dim),
-        constraints,
-        fe_collection.component_mask(displacements));
+      // Sul bordo con id 0 (tutti gli altri lati) impone spostamento nullo, ma solo sulle componenti di spostamento
+      VectorTools::interpolate_boundary_values( dof_handler,
+                                                0,
+                                                Functions::ZeroFunction<dim>(dim + 1 + dim),
+                                                constraints,
+                                                fe_collection.component_mask(displacements));
     }
 
     {
@@ -432,10 +432,10 @@ namespace Step46
                 for (unsigned int i = 0; i < dofs_per_cell; ++i)
                   for (unsigned int j = 0; j < dofs_per_cell; ++j)
                     local_matrix(i, j) +=
-                      (2 * viscosity * stokes_symgrad_phi_u[i] *
-                         stokes_symgrad_phi_u[j] -
-                       stokes_div_phi_u[i] * stokes_phi_p[j] -
-                       stokes_phi_p[i] * stokes_div_phi_u[j]) *
+                      (viscosity * scalar_product(stokes_symgrad_phi_u[i],
+                      stokes_symgrad_phi_u[j])
+                      - stokes_div_phi_u[i] * stokes_phi_p[j]
+                      - stokes_phi_p[i] * stokes_div_phi_u[j]) *
                       fe_values.JxW(q);
               }
           }
@@ -604,7 +604,7 @@ namespace Step46
              ++i)
           for (unsigned int j = 0; j < stokes_fe_face_values.dofs_per_cell; ++j)
             local_interface_matrix(i, j) +=
-              -((2 * viscosity * (stokes_symgrad_phi_u[j] * normal_vector) -
+              -((viscosity * (stokes_symgrad_phi_u[j] * normal_vector) -
                  stokes_phi_p[j] * normal_vector) *
                 elasticity_phi[i] * stokes_fe_face_values.JxW(q));
       }
