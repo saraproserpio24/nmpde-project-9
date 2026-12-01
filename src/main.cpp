@@ -46,6 +46,8 @@
 #include <iostream>
 #include <fstream>
 
+// de-symmetrizato il sistema (symmtensor, symm_grad)
+
 namespace Step46
 {
   using namespace dealii;
@@ -79,14 +81,16 @@ namespace Step46
       const FEFaceValuesBase<dim>          &elasticity_fe_face_values,
       const FEFaceValuesBase<dim>          &stokes_fe_face_values,
       std::vector<Tensor<1, dim>>          &elasticity_phi,
-      std::vector<SymmetricTensor<2, dim>> &stokes_symgrad_phi_u,
+      std::vector<Tensor<2, dim>> &stokes_symgrad_phi_u,
       std::vector<double>                  &stokes_phi_p,
       FullMatrix<double>                   &local_interface_matrix) const;
     void solve();
     void output_results(const unsigned int refinement_cycle) const;
     void refine_mesh();
 
+    // needed for tailor-houd stability (velocity degree must be higher than pressure's)
     const unsigned int stokes_degree;
+
     const unsigned int elasticity_degree;
 
     Triangulation<dim>    triangulation;
@@ -113,7 +117,7 @@ namespace Step46
   {
   public:
     StokesBoundaryValues()
-      : Function<dim>(dim + 1 + dim)
+      : Function<dim>(dim + 1 + dim) // velocità + pressione + spostamento
     {}
 
     virtual double value(const Point<dim>  &p,
@@ -134,9 +138,9 @@ namespace Step46
       switch (dim)
         {
           case 2:
-            return std::sin(numbers::PI * p[0]);
-          case 3:
-            return std::sin(numbers::PI * p[0]) * std::sin(numbers::PI * p[1]);
+            return std::sin(numbers::PI * p[0]); //values at boundary = 0
+          //case 3:
+          //  return std::sin(numbers::PI * p[0]) * std::sin(numbers::PI * p[1]);
           default:
             Assert(false, ExcNotImplemented());
         }
@@ -152,6 +156,8 @@ namespace Step46
       values(c) = StokesBoundaryValues<dim>::value(p, c);
   }
 
+
+  // op ^ dim => ripete op 'dim' volte (overloading)
   template <int dim>
   FluidStructureProblem<dim>::FluidStructureProblem(
     const unsigned int stokes_degree,
@@ -166,7 +172,7 @@ namespace Step46
                     FE_Nothing<dim>(),                  // fluid pressure
                     FE_Q<dim>(elasticity_degree) ^ dim) // solid displacement
     , dof_handler(triangulation)
-    , viscosity(2)
+    , viscosity(1)
     , lambda(1)
     , mu(1)
   {
@@ -388,7 +394,7 @@ namespace Step46
     const FEValuesExtractors::Scalar pressure(dim);
     const FEValuesExtractors::Vector displacements(dim + 1);
 
-    std::vector<SymmetricTensor<2, dim>> stokes_symgrad_phi_u(
+    std::vector<Tensor<2, dim>> stokes_symgrad_phi_u(
       stokes_dofs_per_cell);
     std::vector<double> stokes_div_phi_u(stokes_dofs_per_cell);
     std::vector<double> stokes_phi_p(stokes_dofs_per_cell);
@@ -417,7 +423,7 @@ namespace Step46
                 for (unsigned int k = 0; k < dofs_per_cell; ++k)
                   {
                     stokes_symgrad_phi_u[k] =
-                      fe_values[velocities].symmetric_gradient(k, q);
+                      fe_values[velocities].gradient(k, q);
                     stokes_div_phi_u[k] =
                       fe_values[velocities].divergence(k, q);
                     stokes_phi_p[k] = fe_values[pressure].value(k, q);
@@ -563,7 +569,7 @@ namespace Step46
     const FEFaceValuesBase<dim>          &elasticity_fe_face_values,
     const FEFaceValuesBase<dim>          &stokes_fe_face_values,
     std::vector<Tensor<1, dim>>          &elasticity_phi,
-    std::vector<SymmetricTensor<2, dim>> &stokes_symgrad_phi_u,
+    std::vector<Tensor<2, dim>> &stokes_symgrad_phi_u,
     std::vector<double>                  &stokes_phi_p,
     FullMatrix<double>                   &local_interface_matrix) const
   {
@@ -586,7 +592,7 @@ namespace Step46
         for (unsigned int k = 0; k < stokes_fe_face_values.dofs_per_cell; ++k)
           {
             stokes_symgrad_phi_u[k] =
-              stokes_fe_face_values[velocities].symmetric_gradient(k, q);
+              stokes_fe_face_values[velocities].gradient(k, q);
             stokes_phi_p[k] = stokes_fe_face_values[pressure].value(k, q);
           }
         for (unsigned int k = 0; k < elasticity_fe_face_values.dofs_per_cell;
